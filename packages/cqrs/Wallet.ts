@@ -15,7 +15,6 @@ export class Wallet {
   constructor(events: WalletEvents[]) {
     this.state = new WalletState();
     events.forEach((event) => {
-      this.domainEvents.push(event);
       this.state.apply(event);
     });
   }
@@ -24,6 +23,18 @@ export class Wallet {
     const event = this.createEvent(cmd);
     this.state.apply(event);
     this.domainEvents.push(event);
+  }
+
+  get version(): number {
+    return this.state.version;
+  }
+
+  getUncommitedEvents(): WalletEvents[] {
+    return this.domainEvents;
+  }
+
+  markAsCommited(): void {
+    this.domainEvents = [];
   }
 
   private createEvent(cmd: Command): WalletEvents {

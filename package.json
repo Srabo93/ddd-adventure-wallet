@@ -3,6 +3,9 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "db:init": "bun run packages/cqrs/event-store/db.ts"
+  },
   "workspaces": [
     "packages/*"
   ],

@@ -1,13 +1,13 @@
 import { WalletEventType, type WalletEvents } from "./events/WalletEvents";
 
 export class WalletState {
-  public walletID!: string;
-  public version!: number;
-  public balance!: number;
-  public walletInitializedAt!: Date;
-  public lastWithdrawDate!: Date;
-  public withdrawlLast24h!: number;
-  public lastDepositDate!: Date;
+  public walletID: string = "";
+  public version: number = 0;
+  public balance: number = 0;
+  public walletInitializedAt: Date = new Date(0);
+  public lastWithdrawDate: Date = new Date(0);
+  public withdrawlLast24h: number = 0;
+  public lastDepositDate: Date = new Date(0);
 
   apply(event: WalletEvents): void {
     switch (event.type) {
