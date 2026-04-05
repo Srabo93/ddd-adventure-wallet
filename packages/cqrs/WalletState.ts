@@ -10,6 +10,9 @@ export class WalletState {
   public lastDepositDate: Date = new Date(0);
 
   apply(event: WalletEvents): void {
+    if (event.type !== WalletEventType.WalletInitialized && !this.walletID) {
+      throw new Error("Wallet not initialized - cannot apply event");
+    }
     switch (event.type) {
       case WalletEventType.WalletInitialized: {
         this.walletID = event.aggregateId;

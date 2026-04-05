@@ -8,30 +8,23 @@ import {
 } from "../events/WalletEvents";
 
 function serializeEvent(event: WalletEvents) {
-  const base = {
-    type: event.type,
-    aggregateId: event.aggregateId,
-    version: event.version,
-    timestamp: event.timestamp,
-  };
-
   switch (event.type) {
     case WalletEventType.WalletInitialized:
-      return { ...base, balance: event.balance };
+      return { balance: event.balance };
     case WalletEventType.MoneyDeposited:
-      return { ...base, amount: event.amount };
+      return { amount: event.amount };
     case WalletEventType.MoneyWithdrawn:
-      return { ...base, withdraw: event.withdraw };
+      return { withdraw: event.withdraw };
   }
 }
 
-export async function append(
-  events: WalletEvents[],
-  originalVersion: number,
-  aggregateId: string
-) {
+export async function append(events: WalletEvents[], originalVersion: number) {
   if (events.length === 0) return;
 
+  const firstEvent = events[0];
+  if (!firstEvent) return;
+
+  const aggregateId = firstEvent.aggregateId;
   const latestVersion = await getLatestVersion(aggregateId);
 
   if (latestVersion > originalVersion) {
@@ -39,9 +32,6 @@ export async function append(
       `Optimistic lock failure: expected version ${originalVersion}, but found ${latestVersion}`,
     );
   }
-
-  const firstEvent = events[0];
-  if (!firstEvent) return;
 
   const expectedVersion = latestVersion + 1;
   if (firstEvent.version !== expectedVersion) {
@@ -52,14 +42,10 @@ export async function append(
 
   await pg.begin(async (sql) => {
     for (const event of events) {
-      await sql`insert into wallet_events (aggregate_id,version,event_type,payload,created_at)
-        values(
-          ${aggregateId},
-          ${event.version},
-          ${event.type},
-          ${serializeEvent(event)},
-          ${event.timestamp}
-        )
+      const payload = serializeEvent(event);
+      await sql`
+        INSERT INTO wallet_events (occured_at, event_type, aggregate_id, version, payload)
+        VALUES (${event.timestamp.toISOString()}, ${event.type}, ${event.aggregateId}, ${event.version}, ${payload})
       `;
     }
   });
@@ -67,33 +53,33 @@ export async function append(
 
 function deserializeEvent(row: {
   event_type: string;
+  occured_at: string;
+  aggregate_id: string;
+  version: number;
   payload: {
-    timestamp: string;
-    aggregateId: string;
-    version: number;
     balance?: number;
     amount?: number;
     withdraw?: number;
   };
 }) {
-  const { event_type, payload } = row;
-  const timestamp = new Date(payload.timestamp);
+  const { event_type, occured_at, aggregate_id, version, payload } = row;
+  const timestamp = new Date(occured_at);
 
   switch (event_type) {
     case WalletEventType.WalletInitialized:
       return new WalletInitialized(
         event_type,
-        payload.aggregateId,
-        payload.version,
-        payload.balance!,
+        aggregate_id,
+        version,
+        payload.balance,
         timestamp,
       );
 
     case WalletEventType.MoneyDeposited:
       return new MoneyDeposited(
         event_type,
-        payload.aggregateId,
-        payload.version,
+        aggregate_id,
+        version,
         payload.amount!,
         timestamp,
       );
@@ -101,8 +87,8 @@ function deserializeEvent(row: {
     case WalletEventType.MoneyWithdrawn:
       return new MoneyWithdrawn(
         event_type,
-        payload.aggregateId,
-        payload.version,
+        aggregate_id,
+        version,
         payload.withdraw!,
         timestamp,
       );
@@ -114,10 +100,11 @@ function deserializeEvent(row: {
 
 export async function getAllEvents(aggregateId: string) {
   const rows = await pg`
-  select event_type, payload from wallet_events 
-  where aggregate_id = ${aggregateId}
-  order by version asc
-`;
+    select event_type, occured_at, aggregate_id, version, payload 
+    from wallet_events 
+    where aggregate_id = ${aggregateId}
+    order by version asc
+  `;
   return rows.map(deserializeEvent);
 }
 

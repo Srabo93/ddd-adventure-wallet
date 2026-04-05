@@ -4,16 +4,14 @@ export const pg = new SQL("postgres://myuser:mypassword@localhost:5432/cqrs");
 
 await pg`create table if not exists wallet_events(
     id             bigserial primary key,
-    aggregate_id   varchar(255) not null,
+    occured_at     timestamptz not null,
     version        integer not null,
+    aggregate_id   varchar(255) not null,
     event_type     varchar(100) not null,
-    payload        jsonb not null,
-    created_at     timestamptz not null,
-    constraint uq_wallet_events_aggregate_version 
-        unique (aggregate_id, version)
+    payload        jsonb not null
 )`;
 
-await pg`create index if not exists idx_wallet_events_aggregate 
+await pg`create unique index if not exists idx_wallet_events_aggregate 
     on wallet_events(aggregate_id, version)`;
 
 console.log("Database initialized");
