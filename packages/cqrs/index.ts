@@ -31,8 +31,11 @@ async function main() {
     wallet.markAsCommited();
     console.log("Executed deposit and withdraw");
 
-    const newEvents = await repository.getAllEvents(WALLET_ID);
-    wallet = new Wallet(newEvents);
+    const balance = await repository.getBalance(WALLET_ID);
+    console.log("Balance from projection:", balance);
+
+    const history = await repository.getHistory(WALLET_ID);
+    console.log("History from projection:", history);
   } finally {
     await pg.end();
   }
